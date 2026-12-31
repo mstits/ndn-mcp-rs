@@ -1,6 +1,6 @@
 # Rust MCP server for signed NDN evidence
 
-A client can list an operator's catalog, fetch a named artifact and cite its exact signed packet. The server and the audit client are Rust binaries. The server needs a reachable NDN forwarder and the sibling [Rust core](../ndn-svs-rs). It has no Python, JavaScript or model runtime dependency.
+A client can list an operator's catalog, fetch a named artifact and cite its exact signed packet. The server and the audit client are Rust binaries. The server needs a reachable NDN forwarder and the sibling [Rust core](https://github.com/mstits/ndn-svs-rs). It has no Python, JavaScript or model runtime dependency.
 
 ```text
 MCP client  ← JSON-RPC over stdio →  ndn-mcp  ← Interest / Data over Unix socket →  NDNd
@@ -14,7 +14,7 @@ cargo test --locked
 target/debug/ndn-mcp /absolute/path/to/policy.json
 ```
 
-Configure a client to launch the binary with the policy file as its sole argument. It reads newline-delimited JSON-RPC on stdin and writes replies on stdout. The [agent lab](../ndn-agent-lab/README.md) generates a real policy, runs an isolated forwarder and checks the server automatically.
+Configure a client to launch the binary with the policy file as its sole argument. It reads newline-delimited JSON-RPC on stdin and writes replies on stdout. The [agent lab](https://github.com/mstits/ndn-agent-lab) generates a real policy, runs an isolated forwarder and checks the server automatically.
 
 This example shows the file shape. Substitute a real socket, name, key locator and trusted raw 32-byte Ed25519 public key as hexadecimal. For immutable evidence, also set `packet_sha256` to the expected hex digest of the complete Data packet, excluding LP framing.
 
@@ -59,3 +59,10 @@ The server provides no publishing, key enrollment, execution or arbitrary networ
 ## Verification
 
 `cargo test --locked` checks policy and protocol errors and exercises a Unix socket with wrong and correct key and revision pins. The lab's Rust `ndn-audit` client tests discovery, metadata, catalog access and denial, then launches a fresh server for each cached evidence read. It accepts a lab policy with the report and decision in that order. Its optional `--trace` writes the full test traffic, including contents, to stderr for schema checks. Keep traces private.
+
+For a replay with no agent or VM running, use the [two-machine evidence](https://github.com/mstits/ndn-agent-lab/tree/main/evidence/two-machines-snapshot). Both calls use the same signed evidence and fresh server processes. The lab also checks the JSON-RPC transcript against the published schema.
+
+```sh
+cd ../ndn-agent-lab
+.venv/bin/python live.py --restore evidence/two-machines-snapshot
+```

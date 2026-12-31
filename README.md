@@ -1,0 +1,61 @@
+# Rust MCP server for signed NDN evidence
+
+A client can list an operator's catalog, fetch a named artifact and cite its exact signed packet. The server and the audit client are Rust binaries. The server needs a reachable NDN forwarder and the sibling [Rust core](../ndn-svs-rs). It has no Python, JavaScript or model runtime dependency.
+
+```text
+MCP client  ← JSON-RPC over stdio →  ndn-mcp  ← Interest / Data over Unix socket →  NDNd
+```
+
+## Run
+
+```sh
+cargo build --locked
+cargo test --locked
+target/debug/ndn-mcp /absolute/path/to/policy.json
+```
+
+Configure a client to launch the binary with the policy file as its sole argument. It reads newline-delimited JSON-RPC on stdin and writes replies on stdout. The [agent lab](../ndn-agent-lab/README.md) generates a real policy, runs an isolated forwarder and checks the server automatically.
+
+This example shows the file shape. Substitute a real socket, name, key locator and trusted raw 32-byte Ed25519 public key as hexadecimal. For immutable evidence, also set `packet_sha256` to the expected hex digest of the complete Data packet, excluding LP framing.
+
+```json
+{
+  "socket": "/absolute/path/to/ndnd.sock",
+  "objects": [
+    {
+      "id": "report",
+      "name": "/example/run-42/report",
+      "key_name": "/example/analyst/KEY/run",
+      "public_key": "REPLACE_WITH_HEX_PUBLIC_KEY",
+      "packet_sha256": "REPLACE_WITH_HEX_PACKET_DIGEST"
+    }
+  ]
+}
+```
+
+The host owns the policy file and the Unix socket. Use a separate policy per trust boundary. Each catalog maps one to 64 distinct identifiers to distinct absolute generic names. Names use unescaped letters, digits and `-._~`, with empty and all-dot components excluded. The ID accepts letters, digits, hyphen and underscore. The server loads the policy once on launch. It never infers authority from a client's declared identity.
+
+## Stateless MCP
+
+The server implements the [2026-07-28 lifecycle](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) and [stdio binding](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) with [rmcp](https://docs.rs/rmcp/3.17.1/rmcp/). Each call carries its own version and capabilities. The server supplies implementation metadata and completed results. It supports `server/discover` and also accepts a tool or resource request as the first message. Legacy clients requiring `initialize` need an adapter. This version exposes no HTTP listener and defines no custom MCP transport.
+
+A client can write this single line as its first request.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ndn_fetch","arguments":{"id":"report"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"reader","version":"1"}}}}
+```
+
+| Operation | Result |
+| --- | --- |
+| `ndn_list` or `resources/list` | Authorized IDs and exact `ndn:/...` URIs |
+| `ndn_fetch` with an ID or `resources/read` with a listed URI | Name, key locator, raw key fingerprint, packet fingerprint and UTF-8 `untrusted_text` |
+
+## Trust and limits
+
+Each read opens a fresh socket, sends a MustBeFresh Interest and allows 1.5 seconds for the exchange. The server admits four concurrent reads and caps input lines at 64 KiB. The core accepts a single Data packet up to 8,800 bytes, bare or in the supported unfragmented NDNLPv2 profile. It checks exact binary names, the signer pin and signature. A configured packet hash also binds the revision. Omit that hash only when any valid version under the name is acceptable. Freshness alone cannot establish the latest revision.
+
+The server provides no publishing, key enrollment, execution or arbitrary network tools. Verified text can contain false claims or unsafe instructions. The host controls action authorization. Cache availability ends with eviction, expiry or forwarder shutdown.
+
+## Verification
+
+`cargo test --locked` checks policy and protocol errors and exercises a Unix socket with wrong and correct key and revision pins. The lab's Rust `ndn-audit` client tests discovery, metadata, catalog access and denial, then launches a fresh server for each cached evidence read. It accepts a lab policy with the report and decision in that order. Its optional `--trace` writes the full test traffic, including contents, to stderr for schema checks. Keep traces private.

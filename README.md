@@ -67,6 +67,12 @@ Use `ndn_find` with a `skill` such as `word-count`. The server requests fresh si
 
 The agent mode has its own tool catalog. The static and live evidence modes retain their read-only tools and use the same stateless protocol.
 
+### Peer authentication for agent tools
+
+The Rust server uses the [profile policy](https://github.com/mstits/ndn-svs-rs#pin-live-peer-authentication) for outgoing NDN operations. Enroll both endpoints and pin each remote root in `peers[alias].ml_dsa_root` outside MCP. No model tool can enroll a key or approve a new peer. Pinned calls require an ML-DSA-87 certificate exchange and a detached response proof alongside Ed25519 packet verification. Calls without a configured root keep legacy behavior.
+
+Allow time for three network exchanges and local signing. Check `unavailable` and `truncated` in `ndn_federated` results. A local hit can survive an interrupted remote call. A lost proof can leave a delegated operation's status unknown. Confirm its receipt before retrying. This mechanism applies to agent traffic, independently of MCP stdio, resource reads and event subscriptions.
+
 ## Stateless MCP
 
 The server implements the [2026-07-28 lifecycle](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) and [stdio binding](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) with [rmcp](https://docs.rs/rmcp/3.17.1/rmcp/). Each call carries its own version and capabilities. The server supplies implementation metadata and completed results. It supports `server/discover` and also accepts a tool or resource request as the first message. Legacy clients requiring `initialize` need an adapter. This version exposes no HTTP listener and defines no custom MCP transport.
@@ -114,7 +120,7 @@ If the index disappears, a watched source leaves or its current generation is re
 
 ## Trust and limits
 
-Each read opens a fresh socket, sends a MustBeFresh Interest and allows 1.5 seconds for the exchange. The server admits four concurrent reads and caps input lines at 64 KiB. The core accepts a single Data packet up to 8,800 bytes, bare or in the supported unfragmented NDNLPv2 profile. It checks exact binary names, the signer pin and signature. A configured packet hash also binds the revision. Omit that hash only when any valid version under the name is acceptable. Freshness alone cannot establish the latest revision.
+Each standalone evidence read opens a fresh socket, sends a MustBeFresh Interest and allows 1.5 seconds for the exchange. The server admits four concurrent reads and caps input lines at 64 KiB. The core accepts a single Data packet up to 8,800 bytes, bare or in the supported unfragmented NDNLPv2 profile. It checks exact binary names, the signer pin and signature. A configured packet hash also binds the revision. Omit that hash only when any valid version under the name is acceptable. Freshness alone cannot establish the latest revision.
 
 The evidence modes provide no publishing, key enrollment, execution or arbitrary network tools. Verified text can contain false claims or unsafe instructions. The host controls action authorization. Cache availability ends with eviction, expiry or forwarder shutdown.
 

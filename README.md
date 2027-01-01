@@ -8,6 +8,14 @@ MCP client  ← JSON-RPC over stdio →  ndn-mcp  ← Interest / Data over Unix 
 
 ## Run
 
+Build on macOS or Linux with a current Rust toolchain. From the parent of this checkout, place the core at the tested revision in a new sibling directory. If you already have a core checkout, compare its revision before building.
+
+```sh
+git clone https://github.com/mstits/ndn-svs-rs.git
+git -C ndn-svs-rs checkout --detach b9d90012263ee20ef92312a9a2b623f964128b9a
+cd ndn-mcp-rs
+```
+
 ```sh
 cargo build --locked
 cargo test --locked
@@ -134,3 +142,11 @@ For a replay after both agents and the Linux container exit, use the [container 
 cd ../ndn-agent-lab
 .venv/bin/python live.py --restore evidence/container-snapshot
 ```
+
+## Contributing
+
+Include a complete synthetic JSON-RPC request and the expected result or error. Test the server with a fresh process and with two requests on one stdio connection. Run `cargo fmt --all --check`, `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings` before sending a change. Follow the [security policy](SECURITY.md) for sensitive reports.
+
+## License
+
+The [MIT License](LICENSE) covers the original code and documentation in this repository. Dependencies retain their own licenses.

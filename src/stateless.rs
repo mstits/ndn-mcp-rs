@@ -38,6 +38,28 @@ impl Service<RoleServer> for Stateless {
                 None,
             ));
         }
+        let _permit = if let ClientRequest::SubscriptionsListenRequest(req) = &request {
+            if req
+                .params
+                .notifications
+                .resource_subscriptions
+                .as_ref()
+                .is_some_and(|u| u.len() > 8)
+            {
+                return Err(ErrorData::invalid_params(
+                    "at most eight resource URIs per subscription",
+                    None,
+                ));
+            }
+            Some(
+                self.0
+                    .subscriptions
+                    .try_acquire()
+                    .map_err(|_| ErrorData::internal_error("subscription limit", None))?,
+            )
+        } else {
+            None
+        };
         let mut response = self.0.handle_request(request, context).await?;
         let meta = match &mut response {
             ServerResult::CallToolResult(r) => &mut r.meta,

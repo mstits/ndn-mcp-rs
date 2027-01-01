@@ -50,6 +50,36 @@ A client can write this single line as its first request.
 | `ndn_list` or `resources/list` | Authorized IDs and exact `ndn:/...` URIs |
 | `ndn_fetch` with an ID or `resources/read` with a listed URI | Name, key locator, raw key fingerprint, packet fingerprint and UTF-8 `untrusted_text` |
 
+## Subscribe to a live peer
+
+Run `target/debug/ndn-mcp --live /absolute/path/to/live.json` with a durable [Rust peer](https://github.com/mstits/ndn-svs-rs#recovery-and-group-changes) and its private local index. Use the same namespace, public issuer pin, boot timestamp and key span as the peer. The operator chooses the allowed roles. The [field example](https://github.com/mstits/ndn-agent-lab/blob/main/watch.py) launches a server with a fresh configuration and checks all messages.
+
+```json
+{
+  "socket": "/absolute/path/to/ndnd.sock",
+  "view": "/absolute/path/to/peer/view.json",
+  "root": "/example/run-42",
+  "anchor": "REPLACE_WITH_HEX_PUBLIC_KEY",
+  "boot": 1798774138,
+  "span": 8,
+  "allow": ["analyst", "observer"]
+}
+```
+
+The live catalog includes allowed, active roles with a committed head outside revoked ranges. Each `latest` URI selects a local snapshot. On each read the server fetches the exact certificate and Data via NDNd, verifies both against the configured authority, matches the selected packet digest and rechecks policy after network access. The response identifies the immutable packet behind the alias. A newer reading can arrive during a read. Treat results as the latest verified local observation at selection time.
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"subscriptions/listen","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"notifications":{"resourceSubscriptions":["ndn:/example/run-42/observer/latest"]}}}
+```
+
+The [subscription](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions) acknowledgment lists the accepted subset. The first verified head and subsequent changes generate URI-only `notifications/resources/updated` messages tagged with the request ID. Call `resources/read` to obtain content. The server polls the private index every 150 ms and can combine rapid updates. A stream supports up to eight requested URIs, with four simultaneous streams per process. Cancel with the following notification.
+
+```json
+{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}
+```
+
+If the index disappears, a watched source leaves or its current generation is revoked, the server ends the stream. Re-list and resubscribe after a disconnect or policy change. Subscriptions provide change hints. Use the peer journal for ordered history. The operator must trust the local index, secure its directory and deliver administrative changes. Disconnected peers can retain stale policy. A raw cache can still answer independently.
+
 ## Trust and limits
 
 Each read opens a fresh socket, sends a MustBeFresh Interest and allows 1.5 seconds for the exchange. The server admits four concurrent reads and caps input lines at 64 KiB. The core accepts a single Data packet up to 8,800 bytes, bare or in the supported unfragmented NDNLPv2 profile. It checks exact binary names, the signer pin and signature. A configured packet hash also binds the revision. Omit that hash only when any valid version under the name is acceptable. Freshness alone cannot establish the latest revision.

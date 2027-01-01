@@ -468,6 +468,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ndn-agent"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "hex",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "svs-v3-lab",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
 name = "ndn-catalog"
 version = "0.1.0"
 dependencies = [
@@ -482,6 +497,7 @@ name = "ndn-mcp"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "ndn-agent",
  "ndn-catalog",
  "rmcp",
  "serde",

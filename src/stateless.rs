@@ -1,6 +1,5 @@
 //! Start directly in the 2026-07-28 lifecycle. Pass every request to the SDK
 //! with its own metadata and no connection-scoped client identity.
-use super::Server;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     model::{
@@ -10,10 +9,11 @@ use rmcp::{
     service::{NotificationContext, RequestContext, Service},
 };
 use std::borrow::Cow;
+use tokio::sync::Semaphore;
 
-pub struct Stateless(pub Server);
+pub struct Stateless<T>(pub T, pub Semaphore);
 
-impl Service<RoleServer> for Stateless {
+impl<T: ServerHandler> Service<RoleServer> for Stateless<T> {
     fn get_info(&self) -> ServerConfig {
         ServerHandler::get_info(&self.0)
     }
@@ -52,8 +52,7 @@ impl Service<RoleServer> for Stateless {
                 ));
             }
             Some(
-                self.0
-                    .subscriptions
+                self.1
                     .try_acquire()
                     .map_err(|_| ErrorData::internal_error("subscription limit", None))?,
             )

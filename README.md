@@ -1,6 +1,6 @@
 # Rust MCP server for signed NDN evidence
 
-A client can list an operator's catalog, fetch a named artifact and cite its exact signed packet. The server and the audit client are Rust binaries. The server needs a reachable NDN forwarder and the sibling [Rust core](https://github.com/mstits/ndn-svs-rs). It has no Python, JavaScript or model runtime dependency.
+A client can list an operator's catalog, fetch a named artifact and cite its exact signed packet. The server and the audit client are Rust binaries. Network access uses a reachable NDN forwarder. The build uses the sibling [Rust core](https://github.com/mstits/ndn-svs-rs). It has no Python, JavaScript or model runtime dependency.
 
 ```text
 MCP client  ← JSON-RPC over stdio →  ndn-mcp  ← Interest / Data over Unix socket →  NDNd
@@ -34,6 +34,23 @@ This example shows the file shape. Substitute a real socket, name, key locator a
 ```
 
 The host owns the policy file and the Unix socket. Use a separate policy per trust boundary. Each catalog maps one to 64 distinct identifiers to distinct absolute generic names. Names use unescaped letters, digits and `-._~`, with empty and all-dot components excluded. The ID accepts letters, digits, hyphen and underscore. The server loads the policy once on launch. It never infers authority from a client's declared identity.
+
+## Agent profiles
+
+Use `target/debug/ndn-mcp --agent /absolute/private/profile` for [agent memory](https://github.com/mstits/ndn-svs-rs#agent-memory-and-exchange). The [quick start](https://github.com/mstits/ndn-agent-lab#try-it-in-one-command) builds the Rust binaries and emits local launch settings. Each client with access to that profile can use its authorized tools. Give unrelated applications separate profiles.
+
+| Tool | Purpose | Availability |
+| --- | --- | --- |
+| `ndn_recall` | Search signed local notes and historical imports by keyword | Every profile |
+| `ndn_remember` | Save a private, signed note | Every profile |
+| `ndn_context` | Search locally, then import a matching free offer on an approved topic miss | Explicit automatic topics |
+| `ndn_discover` | Find verified catalogs, capabilities and free offers | Trusted catalog peer |
+| `ndn_acquire` | Import one selected free offer with attribution | Trusted catalog peer |
+| `ndn_delegate` | Request a bounded calculation on the publisher's own listed input | Explicit delegation permission |
+
+The host can discover tool schemas through [tools/list](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). The tool list reflects policy at startup. Restart the server after changing permissions to refresh that list. Each tool call opens the current profile. Exact memory URIs work through `resources/list` and `resources/read`. Agent profiles do not expose publication, deletion, key changes or arbitrary execution. The lab's model router permits automatic recall and discovery only. An MCP host must supply its own authorization for writes, imports and delegated work.
+
+The agent mode has its own tool catalog. The static and live evidence modes retain their read-only tools and use the same stateless protocol.
 
 ## Stateless MCP
 
@@ -84,7 +101,7 @@ If the index disappears, a watched source leaves or its current generation is re
 
 Each read opens a fresh socket, sends a MustBeFresh Interest and allows 1.5 seconds for the exchange. The server admits four concurrent reads and caps input lines at 64 KiB. The core accepts a single Data packet up to 8,800 bytes, bare or in the supported unfragmented NDNLPv2 profile. It checks exact binary names, the signer pin and signature. A configured packet hash also binds the revision. Omit that hash only when any valid version under the name is acceptable. Freshness alone cannot establish the latest revision.
 
-The server provides no publishing, key enrollment, execution or arbitrary network tools. Verified text can contain false claims or unsafe instructions. The host controls action authorization. Cache availability ends with eviction, expiry or forwarder shutdown.
+The evidence modes provide no publishing, key enrollment, execution or arbitrary network tools. Verified text can contain false claims or unsafe instructions. The host controls action authorization. Cache availability ends with eviction, expiry or forwarder shutdown.
 
 ## Verification
 

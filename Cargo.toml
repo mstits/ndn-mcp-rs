@@ -6,6 +6,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+ndn-agent = { path = "../ndn-svs-rs/crates/agent", features = ["schema"] }
 ndn-catalog = { path = "../ndn-svs-rs/crates/catalog" }
 svs-v3-lab = { path = "../ndn-svs-rs", features = ["unix-client"] }
 rmcp = { version = "3.17", default-features = false, features = ["base64", "macros", "server", "transport-io"] }

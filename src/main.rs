@@ -1,4 +1,5 @@
 //! Read-only MCP tools and resources over an operator-configured NDN catalog.
+mod agent;
 mod live;
 mod stateless;
 use live::Live;
@@ -54,7 +55,7 @@ struct Evidence {
 struct Server {
     policy: Policy,
     live: Option<Live>,
-    subscriptions: Semaphore,
+
     slots: Semaphore,
     tool_router: ToolRouter<Self>,
 }
@@ -65,7 +66,7 @@ impl Server {
         Ok(Self {
             policy,
             live: None,
-            subscriptions: Semaphore::new(4),
+
             slots: Semaphore::new(4),
             tool_router: Self::tool_router(),
         })
@@ -287,6 +288,11 @@ impl ServerHandler for Server {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if let [flag, path] = args.as_slice()
+        && flag == "--agent"
+    {
+        return serve(agent::MemoryServer::new(path.into())?).await;
+    }
     let server = match args.as_slice() {
         [path] => Server::new(serde_json::from_slice(&std::fs::read(path)?)?)?,
         [flag, path] if flag == "--live" => {
@@ -295,13 +301,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             server.live = Some(live);
             server
         }
-        _ => return Err("usage: ndn-mcp [--live] POLICY.json".into()),
+        _ => return Err("usage: ndn-mcp [--live] POLICY.json | --agent PRIVATE_DIRECTORY".into()),
     };
+    serve(server).await
+}
+
+async fn serve<T: ServerHandler>(server: T) -> Result<(), Box<dyn std::error::Error>> {
     let (input, output) = stdio();
     let transport = AsyncRwTransport::new_server(input, output).with_max_line_length(64 * 1024);
-    rmcp::service::serve_directly(stateless::Stateless(server), transport, None)
-        .waiting()
-        .await?;
+    rmcp::service::serve_directly(
+        stateless::Stateless(server, Semaphore::new(4)),
+        transport,
+        None,
+    )
+    .waiting()
+    .await?;
     Ok(())
 }
 

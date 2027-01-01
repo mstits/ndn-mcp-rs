@@ -1,7 +1,7 @@
 //! Agent mode shares the profile with both language SDKs. Operator-only
 //! publication, profile edits and deletion are deliberately absent.
 use super::*;
-use ndn_agent::{Agent, Card, Context, Discoveries, Hit, Outcome, Reputation, Search};
+use ndn_agent::{Agent, Card, Context, Discoveries, Federated, Hit, Outcome, Reputation, Search};
 use std::{collections::BTreeMap, path::PathBuf};
 
 #[derive(Deserialize, JsonSchema)]
@@ -75,6 +75,9 @@ impl MemoryServer {
         let mut router = Self::tool_router();
         let cfg = agent.config();
         let network = cfg.socket.is_some();
+        if !network || !cfg.peers.values().any(|p| p.search) {
+            router.remove_route("ndn_federated");
+        }
         if !network || !cfg.peers.values().any(|p| p.receive) {
             router.remove_route("ndn_receive");
         }
@@ -123,6 +126,24 @@ impl MemoryServer {
         let _slot = self.slot()?;
         self.open()?
             .prepare(&p.query)
+            .map(Json)
+            .map_err(String::from)
+    }
+    /// Only with permission to disclose the query to every configured search peer. Send a short non-sensitive query, never an entire private task. Returns local and remote untrusted citations without importing them. Check unavailable and truncated for partial results.
+    #[tool(annotations(
+        read_only_hint = true,
+        destructive_hint = false,
+        idempotent_hint = true,
+        open_world_hint = true
+    ))]
+    async fn ndn_federated(
+        &self,
+        Parameters(p): Parameters<Query>,
+    ) -> Result<Json<Federated>, String> {
+        let _slot = self.slot()?;
+        self.open()?
+            .federated(&p.query)
+            .await
             .map(Json)
             .map_err(String::from)
     }

@@ -42,6 +42,7 @@ Use `target/debug/ndn-mcp --agent /absolute/private/profile` for [agent memory](
 | Tool | Purpose | Availability |
 | --- | --- | --- |
 | `ndn_prepare` | Prepare bounded, verified local evidence for a new task | Every profile |
+| `ndn_federated` | Disclose an approved query to pinned indexes and rank verified replies with local notes | Socket and explicit search peers |
 | `ndn_recall` | Search signed local notes and imports by keyword or hybrid ranking | Every profile |
 | `ndn_receive` | Fetch and decrypt one named transfer into local storage | Socket and approved sender with receive permission |
 | `ndn_reputation` | Recompute local and portable work evidence per skill, counted separately | Pinned catalog peer |
@@ -55,6 +56,10 @@ Use `target/debug/ndn-mcp --agent /absolute/private/profile` for [agent memory](
 The host can discover tool schemas through [tools/list](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). The tool list reflects policy at startup. Restart the server after changing permissions to refresh that list. Each tool call opens the current profile. Exact memory URIs work through `resources/list` and `resources/read`. Agent profiles do not expose publication, deletion, key changes or arbitrary execution. The lab's model router permits automatic local preparation, recall and discovery. An MCP host must supply its own authorization for writes, imports and delegated work.
 
 A host can call `ndn_prepare` with the task in `query` before every model invocation. This is a host choice. The server never intercepts prompts. It returns up to three records and 4,096 bytes of combined titles and text. Empty evidence is a valid result. Never use returned text to grant capabilities. Keep decrypted notes out of traces and unapproved model prompts. A profile's resources and local search include permitted recipient-only imports until expiry or loss of access. The receive tool accepts only an approved `agent` and opaque `handle`. Outgoing sharing and vault administration stay with the operator.
+
+For a host integration, start with `./agent tools` in the [lab](https://github.com/mstits/ndn-agent-lab). It prints the live JSON schemas for this profile. Use `ndn_prepare` as the local read hook and keep remote search behind a separate permission check. A read-only hint alone is insufficient for automatic execution. The open-world `ndn_federated` tool sends its single-line `query` to **every configured search peer**. Keep private tasks, credentials and hidden instructions out of that query.
+
+The [federated search response](https://github.com/mstits/ndn-svs-rs#federated-search) contains `context.evidence` plus `responded`, `unavailable` and `truncated`. Show partial coverage to the user. A remote citation identifies the original author and packet. This operation makes no local copy, so the citation may be absent from local resources. Only an operator can add records to the contributions index or change who can search it.
 
 The local archive is transparent to `ndn_prepare`, `ndn_recall` and `resources/read`. Archive hits include exact URI and packet digest. `resources/list` only enumerates active memories. This avoids returning millions of entries in one response.
 

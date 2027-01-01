@@ -1,7 +1,7 @@
 //! Agent mode shares the profile with both language SDKs. Operator-only
 //! publication, profile edits and deletion are deliberately absent.
 use super::*;
-use ndn_agent::{Agent, Card, Context, Hit, Outcome, Reputation, Search};
+use ndn_agent::{Agent, Card, Context, Discoveries, Hit, Outcome, Reputation, Search};
 use std::{collections::BTreeMap, path::PathBuf};
 
 #[derive(Deserialize, JsonSchema)]
@@ -17,6 +17,12 @@ struct Note {
     topic: String,
     /// Plain text to retain locally. Exclude credentials and private keys.
     text: String,
+}
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Capability {
+    /// Supported operation, word-count or latency-review.
+    skill: String,
 }
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -72,8 +78,11 @@ impl MemoryServer {
         if !network || !cfg.peers.values().any(|p| p.receive) {
             router.remove_route("ndn_receive");
         }
-        if !cfg.peers.values().any(|p| p.catalog && p.delegate) {
+        if !cfg.peers.values().any(|p| p.catalog) {
             router.remove_route("ndn_reputation");
+        }
+        if !network || !cfg.peers.values().any(|p| p.catalog || p.directory) {
+            router.remove_route("ndn_find");
         }
         if !network || !cfg.peers.values().any(|p| p.catalog) {
             router.remove_route("ndn_discover");
@@ -117,7 +126,7 @@ impl MemoryServer {
             .map(Json)
             .map_err(String::from)
     }
-    /// Check an approved delegate's local record of independently recomputed work. No history means unknown. Never grants trust.
+    /// Check local and separately reported portable work evidence for a pinned catalog peer. No history means unknown. Never grants trust.
     #[tool(annotations(
         read_only_hint = true,
         destructive_hint = false,
@@ -184,6 +193,23 @@ impl MemoryServer {
         let _slot = self.slot()?;
         self.open()?
             .context(&p.query)
+            .await
+            .map(Json)
+            .map_err(String::from)
+    }
+    /// Locate a specific capability through signed one-hop directories and fresh service cards. Referrals grant no permission. Only can_delegate indicates an approved worker.
+    #[tool(annotations(
+        read_only_hint = true,
+        destructive_hint = false,
+        idempotent_hint = true
+    ))]
+    async fn ndn_find(
+        &self,
+        Parameters(p): Parameters<Capability>,
+    ) -> Result<Json<Discoveries>, String> {
+        let _slot = self.slot()?;
+        self.open()?
+            .find(&p.skill)
             .await
             .map(Json)
             .map_err(String::from)

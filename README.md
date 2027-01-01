@@ -37,14 +37,15 @@ The host owns the policy file and the Unix socket. Use a separate policy per tru
 
 ## Agent profiles
 
-Use `target/debug/ndn-mcp --agent /absolute/private/profile` for [agent memory](https://github.com/mstits/ndn-svs-rs#agent-memory-and-exchange). The [quick start](https://github.com/mstits/ndn-agent-lab#try-it-in-one-command) builds the Rust binaries and emits local launch settings. Each client with access to that profile can use its authorized tools. Give unrelated applications separate profiles.
+Use `target/debug/ndn-mcp --agent /absolute/private/profile` for [agent memory](https://github.com/mstits/ndn-svs-rs#agent-memory-and-exchange). The [installer](https://github.com/mstits/ndn-agent-lab#try-it-in-one-command) builds the Rust binaries and emits local launch settings. Each client with access to that profile can use its authorized tools. Give unrelated applications separate profiles.
 
 | Tool | Purpose | Availability |
 | --- | --- | --- |
 | `ndn_prepare` | Prepare bounded, verified local evidence for a new task | Every profile |
 | `ndn_recall` | Search signed local notes and imports by keyword or hybrid ranking | Every profile |
 | `ndn_receive` | Fetch and decrypt one named transfer into local storage | Socket and approved sender with receive permission |
-| `ndn_reputation` | Recheck distinct verified and disputed inputs per skill offline | Catalog and delegation permission |
+| `ndn_reputation` | Recompute local and portable work evidence per skill, counted separately | Pinned catalog peer |
+| `ndn_find` | Discover a specified skill through signed directories and direct service cards | Socket and at least one catalog or directory peer |
 | `ndn_remember` | Save a private, signed note | Every profile |
 | `ndn_context` | Search locally, then import a matching free offer on an approved topic miss | Explicit automatic topics |
 | `ndn_discover` | Find verified catalogs, capabilities and free offers | Trusted catalog peer |
@@ -54,6 +55,10 @@ Use `target/debug/ndn-mcp --agent /absolute/private/profile` for [agent memory](
 The host can discover tool schemas through [tools/list](https://modelcontextprotocol.io/specification/2026-07-28/server/tools). The tool list reflects policy at startup. Restart the server after changing permissions to refresh that list. Each tool call opens the current profile. Exact memory URIs work through `resources/list` and `resources/read`. Agent profiles do not expose publication, deletion, key changes or arbitrary execution. The lab's model router permits automatic local preparation, recall and discovery. An MCP host must supply its own authorization for writes, imports and delegated work.
 
 A host can call `ndn_prepare` with the task in `query` before every model invocation. This is a host choice. The server never intercepts prompts. It returns up to three records and 4,096 bytes of combined titles and text. Empty evidence is a valid result. Never use returned text to grant capabilities. Keep decrypted notes out of traces and unapproved model prompts. A profile's resources and local search include permitted recipient-only imports until expiry or loss of access. The receive tool accepts only an approved `agent` and opaque `handle`. Outgoing sharing and vault administration stay with the operator.
+
+The local archive is transparent to `ndn_prepare`, `ndn_recall` and `resources/read`. Archive hits include exact URI and packet digest. `resources/list` only enumerates active memories. This avoids returning millions of entries in one response.
+
+Use `ndn_find` with a `skill` such as `word-count`. The server requests fresh signed cards, keeps the skill filter local and returns candidate names, public pins, directory provenance and a `can_delegate` flag. A referred identity receives no authority. A host may inspect independently verified portable work records before authorizing a worker. Neither discovery nor reputation changes policy. Device enrollment, portable review import and export, and bulk archive writes remain operator commands.
 
 The agent mode has its own tool catalog. The static and live evidence modes retain their read-only tools and use the same stateless protocol.
 

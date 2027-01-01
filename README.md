@@ -60,9 +60,9 @@ The server provides no publishing, key enrollment, execution or arbitrary networ
 
 `cargo test --locked` checks policy and protocol errors and exercises a Unix socket with wrong and correct key and revision pins. The lab's Rust `ndn-audit` client tests discovery, metadata, catalog access and denial, then launches a fresh server for each cached evidence read. It accepts a lab policy with the report and decision in that order. Its optional `--trace` writes the full test traffic, including contents, to stderr for schema checks. Keep traces private.
 
-For a replay with no agent or VM running, use the [two-machine evidence](https://github.com/mstits/ndn-agent-lab/tree/main/evidence/two-machines-snapshot). Both calls use the same signed evidence and fresh server processes. The lab also checks the JSON-RPC transcript against the published schema.
+For a replay after both agents and the Linux container exit, use the [container evidence](https://github.com/mstits/ndn-agent-lab/tree/main/evidence/container-snapshot). Both calls use the same signed evidence and fresh server processes. The lab also checks the JSON-RPC transcript against the published schema.
 
 ```sh
 cd ../ndn-agent-lab
-.venv/bin/python live.py --restore evidence/two-machines-snapshot
+.venv/bin/python live.py --restore evidence/container-snapshot
 ```
